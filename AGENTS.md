@@ -62,7 +62,7 @@ It does not read this package after it is installed either, which is why
 
 | | measured with |
 | --- | --- |
-| 6 packages, `mime`, `dkim`, `dsn`, `arf`, `verp` and `dnsauth`, and `internal/puny` | `ls -d */` |
+| 7 packages, `mime`, `dkim`, `dsn`, `arf`, `verp`, `dnsauth` and `disposable`, and `internal/puny` | `ls -d */` |
 | 0 routes, 0 tables, 1 capability (`network`, for `dnsauth`) | `arandu.mod.toml`, `TestThePackageIsALibrary` |
 | 1 direct dependency, `golang.org/x/net`, for the public suffix list | `go list -m -f '{{if and (not .Indirect) (not .Main)}}{{.Path}} {{.Version}}{{end}}' all` |
 | a fuzz test for every parser, a benchmark for every package | `tests/Unit/structure_test.go` |
@@ -74,6 +74,7 @@ dsn/       dsn.go classify.go
 arf/       arf.go
 verp/      verp.go
 dnsauth/   resolver.go records.go spf.go dmarc.go mtasts.go
+disposable/ disposable.go domains.txt (embedded list), internal/update (refreshes it)
 internal/puny   Punycode for the domains of addresses and signing domains
 tests/Unit      the audit of the manifest and the shape of the library
 ```
@@ -140,3 +141,14 @@ config. Never any AI attribution. `core.hooksPath` points at
 Push, creating the repository on GitHub and tagging are for Paulo to authorize.
 The repository is created from `arandu-io/package-skeleton` in the `hyz-is`
 organization, and the work done here is rebased onto its first commit.
+
+## The disposable list
+
+`disposable/domains.txt` is the embedded list of throwaway-mailbox domains. It is
+generated, never edited by hand: `go run ./disposable/internal/update` from the
+module root downloads `disposable_email_blocklist.conf` of
+`disposable-email-domains/disposable-email-domains` (CC0 1.0) at a pinned commit
+and writes the header that `disposable.Source` reads. A domain that is missing
+from upstream is not added here: an application keeps it as an extra domain in
+`disposable.New`. Refresh the list in its own release, with the commit and the
+date in the changelog.

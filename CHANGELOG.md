@@ -10,6 +10,21 @@ a release is corrected by another release and never by moving a tag.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- `disposable`: `Domain` and `Address` say whether an e-mail address belongs to a
+  disposable (temporary) mailbox service, with a list of 11,752 domains embedded
+  in the package (`go:embed`, nothing read from disk or fetched). A domain
+  matches when it or any parent domain is listed, in any case, with or without a
+  trailing dot, in Unicode or Punycode. `New(Options{Block, Allow})` builds an
+  immutable `Checker` with the application's own extra domains and exceptions.
+  `Source` reports the origin of the list. The list is
+  disposable-email-domains/disposable-email-domains (CC0 1.0), commit
+  `c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4` of 2026-12-15, fetched on
+  2026-12-16. `go run ./disposable/internal/update` refreshes it.
+
 ## [0.1.0] - 2026-11-20
 
 ### Added

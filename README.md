@@ -33,6 +33,7 @@ no process and no migration.
 | `arandu-mail/arf` | read feedback-loop complaints | RFC 5965 |
 | `arandu-mail/verp` | `bounces+<id>.<tag>@domain` addresses with an HMAC tag | VERP |
 | `arandu-mail/dnsauth` | DNS records to publish and verify, SPF, DMARC, MTA-STS, TLS-RPT | RFC 7208, 7489, 8461, 8460 |
+| `arandu-mail/disposable` | refuse disposable (temporary) e-mail addresses at sign-up, with an embedded list | disposable-email-domains (CC0) |
 
 ## Build a message
 
@@ -214,6 +215,49 @@ DNS-querying terms and the limit of 2 void lookups. DMARC alignment uses the
 public suffix list. MTA-STS fetches the policy over HTTPS without following
 redirects and caps it at 64 KiB; TLS-RPT reads the reporting record.
 
+## Refuse disposable e-mail addresses
+
+```go
+import "github.com/hyz-is/arandu-mail/disposable"
+
+if disposable.Address(email) {
+	return errors.New("use a permanent e-mail address") // sign-up, change of e-mail
+}
+disposable.Domain("inbox.mailinator.com") // true: the domain or any parent is on the list
+
+checker := disposable.New(disposable.Options{
+	Block: []string{"keemail.me"},  // the application's own extra domains
+	Allow: []string{"partner.example"}, // never refused, even if the list names it
+})
+checker.Address("x@keemail.me") // true
+```
+
+The list is embedded (`go:embed`): nothing is read from disk or fetched when it
+runs. A domain matches when it or any parent domain is on the list, in either
+case, with or without a trailing dot, and an internationalized name is read in
+Unicode or Punycode. A value without a domain, or that is not a domain name, is
+not disposable: format checking stays with the application. `disposable.Source()`
+returns the origin, the commit, its date and the number of domains of the list
+the release carries. A `Checker` is immutable and safe for concurrent use; a
+lookup takes about 110 ns and does not allocate for a domain.
+
+The list is
+[disposable-email-domains/disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains),
+licensed CC0 1.0 (public domain). This release carries commit
+`c08bf2d289b45ef756e28f47f25d0b4ebc0dffe4` of 2026-12-15, fetched on 2026-12-16,
+with 11,752 domains. That project no longer publishes an allowlist, so there is
+none to embed; `Options.Allow` is the application's own. Free mailboxes with a
+stable address (Gmail, Outlook, Yahoo, the free aliases of a privacy provider
+such as `keemail.me` of Tuta) are not on it: an application that wants to refuse
+one lists it in `Options.Block`.
+
+To refresh the list, from the module root, in a release of its own:
+
+```bash
+GOWORK=off go run ./disposable/internal/update            # the newest commit
+GOWORK=off go run ./disposable/internal/update -ref <sha> # a pinned commit
+```
+
 ## Performance
 
 Measured with `go test -bench . -benchmem` on an Apple M4 Max (14 cores),
@@ -237,6 +281,7 @@ Go 1.26.6, a 50 KB message of HTML and text with accents.
 | `arf` parse a report | 5.9 µs | 257 MB/s | 151 |
 | `verp` encode / decode | 0.41 µs / 0.40 µs | | 13 / 12 |
 | `dnsauth` check SPF with one include (fake resolver) | 1.0 µs | | 29 |
+| `disposable.Domain`, a subdomain of a listed domain | 0.11 µs | | 0 |
 
 The build and the signature stream through pooled buffers and a pooled SHA-256
 state, so the allocation count does not grow with the size of the message. The
@@ -247,7 +292,7 @@ times faster.
 
 Every parser has a fuzz test: `mime` (message, addresses, encoded words, media
 types, the builder), `dkim` (verifier, key records, sign then verify), `dsn`,
-`arf`, `verp` and `dnsauth` (SPF parse and evaluation, DMARC, MTA-STS, TLS-RPT).
+`arf`, `verp`, `dnsauth` (SPF parse and evaluation, DMARC, MTA-STS, TLS-RPT) and `disposable` (the domain lookup).
 The inputs that found a defect are kept in `testdata/fuzz` and run on every
 `go test`. The builder is checked against the standard library (`net/mail`,
 `mime/multipart`, `mime/quotedprintable`) as an oracle.

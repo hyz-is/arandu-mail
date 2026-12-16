@@ -1,6 +1,6 @@
 ---
 name: mail-package
-description: Use the Arandu Mail libraries (Go, Arandu) in an application instead of writing a MIME, DKIM, bounce, SPF or DMARC parser of its own. Use when the request is to "build an e-mail", "send MIME", "parse an incoming message", "sign with DKIM", "generate a DKIM key", "read a bounce", "classify a bounce", "read a feedback loop report", "write a VERP return path", "which DNS records does the customer publish", "check SPF", "verify the domain", "check MTA-STS", "go get github.com/hyz-is/arandu-mail", or when a project's go.mod already requires github.com/hyz-is/arandu-mail. Covers which package owns which job, the calls that matter, and the mistakes that put a header injection, a wrong bounce class or a missing record in an application.
+description: Use the Arandu Mail libraries (Go, Arandu) in an application instead of writing a MIME, DKIM, bounce, SPF or DMARC parser of its own. Use when the request is to "build an e-mail", "send MIME", "parse an incoming message", "sign with DKIM", "generate a DKIM key", "read a bounce", "classify a bounce", "read a feedback loop report", "write a VERP return path", "which DNS records does the customer publish", "check SPF", "verify the domain", "check MTA-STS", "block disposable e-mail", "temporary e-mail at sign-up", "go get github.com/hyz-is/arandu-mail", or when a project's go.mod already requires github.com/hyz-is/arandu-mail. Covers which package owns which job, the calls that matter, and the mistakes that put a header injection, a wrong bounce class or a missing record in an application.
 license: MIT
 metadata:
   audience: app
@@ -29,6 +29,7 @@ go get github.com/hyz-is/arandu-mail
 | turn a spam complaint into a message id | `arf.Parse(raw, nil)` |
 | the return path of one message | `verp.New(prefix, keys...)`, `.Encode(id, domain)`, `.Decode(addr)` |
 | the DNS records a customer publishes, and their status | `dnsauth.Records(cfg)`, `dnsauth.Verify(...)` |
+| refuse a disposable e-mail address at sign-up or on a change of e-mail | `disposable.Address(email)`, or `disposable.New(...)` with the application's extra domains |
 | SPF, DMARC, MTA-STS | `dnsauth.SPFChecker`, `dnsauth.EvaluateDMARC`, `dnsauth.LookupMTASTS` |
 
 ## Build a message
@@ -108,6 +109,21 @@ status := dnsauth.Overall(checked)
 - Verify on a schedule, with `FailMissing: false` while the customer is still
   publishing, and `true` once the time you allow has run out.
 - Tests use `dnsauth.NewFake()`; never the network.
+
+## Disposable addresses
+
+```go
+if disposable.Address(email) { /* refuse with a message the person can read */ }
+checker := disposable.New(disposable.Options{Block: appExtraDomains}) // build once, keep it
+```
+
+- Check on every path that creates an account or changes the e-mail of a person,
+  not only on the sign-up form, and on the server: the check in the field is a
+  courtesy.
+- The application's own extra domains come from its config, never a literal in
+  a handler. A domain missing from the list is kept as an extra until the next
+  refresh.
+- Do not answer "this address has an account" to a check made before sign-up.
 
 ## What not to do
 
