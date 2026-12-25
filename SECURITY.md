@@ -31,7 +31,7 @@ not. In particular:
 - header injection: a value that reaches a header or a MIME parameter of a
   message built by `mime` and puts a CR, LF or NUL, or a second header, in it;
 - a message, report or record that makes a parser panic, loop, or allocate
-  without a bound (`mime`, `dsn`, `arf`, `dnsauth`);
+  without a bound (`mime`, `dsn`, `arf`, `dmarc`, `dnsauth`);
 - a DKIM signature that verifies when the message changed, an RSA key under
   1024 bits that is accepted, a body-length tag that lets text be appended
   without the verifier saying so, or a key record read as a different key than

@@ -18,7 +18,7 @@ import (
 var allowedModules = []string{"github.com/hyz-is/arandu-mail/", "golang.org/x/"}
 
 // packages are the library packages and what each is documented to do.
-var packages = []string{"mime", "dkim", "dsn", "arf", "verp", "dnsauth", "disposable"}
+var packages = []string{"mime", "dkim", "dsn", "arf", "dmarc", "verp", "dnsauth", "disposable"}
 
 // fuzzTargets are the parsers that must have a fuzz test, by package.
 var fuzzTargets = map[string][]string{
@@ -26,6 +26,7 @@ var fuzzTargets = map[string][]string{
 	"dkim":       {"FuzzVerify", "FuzzParseKeyRecord", "FuzzSignThenVerify"},
 	"dsn":        {"FuzzParse", "FuzzClassify"},
 	"arf":        {"FuzzParse"},
+	"dmarc":      {"FuzzParse", "FuzzParseMessage"},
 	"verp":       {"FuzzDecode"},
 	"disposable": {"FuzzDomain"},
 	"dnsauth":    {"FuzzParseSPF", "FuzzCheckSPF", "FuzzParseDMARC", "FuzzParseMTASTSPolicy", "FuzzParseTLSRPT"},
@@ -236,10 +237,10 @@ func TestTheGuidesTeachTheLibrary(t *testing.T) {
 	root := packageRoot(t)
 	guides := map[string][]string{
 		"README.md": {"go get github.com/hyz-is/arandu-mail", "arandu-mail/mime", "arandu-mail/dkim", "arandu-mail/dsn",
-			"arandu-mail/arf", "arandu-mail/verp", "arandu-mail/dnsauth", "arandu-mail/disposable", "dnsauth.Records", "dsn.Classify", "mime.NewBuilder"},
-		"AGENTS.md": {"TestThePackageIsALibrary", "GOWORK=off", "-fuzz", "mime", "dkim", "dsn", "arf", "verp", "dnsauth", "disposable"},
+			"arandu-mail/arf", "arandu-mail/dmarc", "dmarc.ParseMessage", "arandu-mail/verp", "arandu-mail/dnsauth", "arandu-mail/disposable", "dnsauth.Records", "dsn.Classify", "mime.NewBuilder"},
+		"AGENTS.md": {"TestThePackageIsALibrary", "GOWORK=off", "-fuzz", "mime", "dkim", "dsn", "arf", "dmarc", "verp", "dnsauth", "disposable"},
 		".agents/skills/mail-package/SKILL.md": {"go get github.com/hyz-is/arandu-mail", "mime.NewBuilder", "dkim.NewSigner",
-			"dsn.Classify", "verp.New", "dnsauth.Records", "disposable.Address"},
+			"dsn.Classify", "dmarc.ParseMessage", "verp.New", "dnsauth.Records", "disposable.Address"},
 		".agents/skills/mail-release/SKILL.md": {"FuzzParse", "TestTheModuleRequiresOnlyTheStandardLibraryAndX"},
 		".agents/skills/README.md":             {"mail-package", "mail-release", "mail-vault-notes"},
 	}

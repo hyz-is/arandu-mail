@@ -10,6 +10,23 @@ a release is corrected by another release and never by moving a tag.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- `dmarc`: `ParseMessage` finds a DMARC aggregate report in an e-mail (zip, gzip
+  or XML, as an attachment or as the body) and `Parse` reads one from XML, gzip
+  or zip bytes, told apart by their first bytes. `Report` carries the reporter,
+  the period in UTC, the published policy and the records with their aligned and
+  raw results. It reads RFC 7489 appendix C and the later schema with `np` and
+  `testing`. Reports are untrusted input: the decompressed size is limited while
+  it is read (`Options.MaxXMLBytes`, 20 MiB, shared by the parts of a message),
+  the records are limited (`Options.MaxRecords`, 100,000), a zip holds exactly
+  one file, and archives inside archives and document type declarations are
+  refused. A record with an invalid `source_ip` is skipped and listed in
+  `Report.Errors`. The errors are `ErrNotReport`, `ErrInvalid`, `ErrDTD`,
+  `ErrArchive`, `ErrTooLarge` and `ErrTooManyRecords`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

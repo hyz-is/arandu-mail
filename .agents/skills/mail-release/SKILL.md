@@ -43,6 +43,7 @@ go test ./mime -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
 go test ./dkim -run='^$' -fuzz='^FuzzVerify$' -fuzztime=60s
 go test ./dsn -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
 go test ./arf -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
+go test ./dmarc -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
 go test ./dnsauth -run='^$' -fuzz='^FuzzCheckSPF$' -fuzztime=60s
 ```
 

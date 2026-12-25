@@ -1,6 +1,6 @@
 ---
 name: mail-package
-description: Use the Arandu Mail libraries (Go, Arandu) in an application instead of writing a MIME, DKIM, bounce, SPF or DMARC parser of its own. Use when the request is to "build an e-mail", "send MIME", "parse an incoming message", "sign with DKIM", "generate a DKIM key", "read a bounce", "classify a bounce", "read a feedback loop report", "write a VERP return path", "which DNS records does the customer publish", "check SPF", "verify the domain", "check MTA-STS", "block disposable e-mail", "temporary e-mail at sign-up", "go get github.com/hyz-is/arandu-mail", or when a project's go.mod already requires github.com/hyz-is/arandu-mail. Covers which package owns which job, the calls that matter, and the mistakes that put a header injection, a wrong bounce class or a missing record in an application.
+description: Use the Arandu Mail libraries (Go, Arandu) in an application instead of writing a MIME, DKIM, bounce, SPF or DMARC parser of its own. Use when the request is to "build an e-mail", "send MIME", "parse an incoming message", "sign with DKIM", "generate a DKIM key", "read a bounce", "classify a bounce", "read a feedback loop report", "read a DMARC report", "parse the rua XML", "write a VERP return path", "which DNS records does the customer publish", "check SPF", "verify the domain", "check MTA-STS", "block disposable e-mail", "temporary e-mail at sign-up", "go get github.com/hyz-is/arandu-mail", or when a project's go.mod already requires github.com/hyz-is/arandu-mail. Covers which package owns which job, the calls that matter, and the mistakes that put a header injection, a wrong bounce class or a missing record in an application.
 license: MIT
 metadata:
   audience: app
@@ -27,6 +27,7 @@ go get github.com/hyz-is/arandu-mail
 | make a DKIM key and its DNS value | `dkim.GenerateKey(dkim.RSASHA256)`, `.TXT()` |
 | turn a bounce into a recipient and a reason | `dsn.Parse(raw, nil)`, `dsn.Classify(...)` |
 | turn a spam complaint into a message id | `arf.Parse(raw, nil)` |
+| read a DMARC aggregate report that arrived by e-mail | `dmarc.ParseMessage(raw, nil)` |
 | the return path of one message | `verp.New(prefix, keys...)`, `.Encode(id, domain)`, `.Decode(addr)` |
 | the DNS records a customer publishes, and their status | `dnsauth.Records(cfg)`, `dnsauth.Verify(...)` |
 | refuse a disposable e-mail address at sign-up or on a change of e-mail | `disposable.Address(email)`, or `disposable.New(...)` with the application's extra domains |
@@ -93,6 +94,21 @@ for _, r := range rep.Recipients {
 - `verp` ids hold `a-z`, `0-9`, `-` and `_` because a mail system may change the
   case of a local part. Keep the keys in a list: put the new one first when you
   rotate and keep the old one until its mail stops coming back.
+
+## DMARC aggregate reports
+
+```go
+rep, err := dmarc.ParseMessage(raw, nil) // dmarc.ErrNotReport when the e-mail has no report
+for _, r := range rep.Records {
+	pass := r.DKIM == "pass" || r.SPF == "pass" // aligned; r.DKIMResults and r.SPFResults are not
+}
+```
+
+- Anyone can send a report. Tie it to a customer by the address it was sent to,
+  then check that `rep.Policy.Domain` is that domain or a subdomain of it.
+- Do not unzip or unmarshal the attachment yourself: the limits on size,
+  archives and entities are in this package.
+- `rep.Errors` holds what the reporter wrote and the records that were skipped.
 
 ## Records and verification
 

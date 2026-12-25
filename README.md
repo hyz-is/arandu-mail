@@ -5,9 +5,9 @@
 # Arandu Mail
 
 Pure Go libraries for the protocols a mail platform speaks: build and read
-messages, sign and verify DKIM, read bounces and feedback reports, write bounce
-addresses that name the message, and publish and check the DNS records a sending
-domain needs.
+messages, sign and verify DKIM, read bounces, feedback reports and DMARC
+aggregate reports, write bounce addresses that name the message, and publish and
+check the DNS records a sending domain needs.
 
 It is a set of libraries. It registers no route, owns no table and decides no
 authorization, so there is nothing to wire in `bootstrap/app.go`, nothing to
@@ -31,6 +31,7 @@ no process and no migration.
 | `arandu-mail/dkim` | keys, signer, verifier | RFC 6376, 8463, 8301 |
 | `arandu-mail/dsn` | read bounces, classify them in the SES vocabulary | RFC 3464, 3463 |
 | `arandu-mail/arf` | read feedback-loop complaints | RFC 5965 |
+| `arandu-mail/dmarc` | read DMARC aggregate reports from XML, gzip, zip or the e-mail that brings them | RFC 7489 appendix C |
 | `arandu-mail/verp` | `bounces+<id>.<tag>@domain` addresses with an HMAC tag | VERP |
 | `arandu-mail/dnsauth` | DNS records to publish and verify, SPF, DMARC, MTA-STS, TLS-RPT | RFC 7208, 7489, 8461, 8460 |
 | `arandu-mail/disposable` | refuse disposable (temporary) e-mail addresses at sign-up, with an embedded list | disposable-email-domains (CC0) |
@@ -162,6 +163,36 @@ rep.EmailID                           // the X-Meeng-Email-ID of the original, w
 rep.IsComplaint()                     // abuse, fraud or virus
 ```
 
+## Read DMARC aggregate reports
+
+```go
+import "github.com/hyz-is/arandu-mail/dmarc"
+
+rep, err := dmarc.ParseMessage(raw, nil) // the e-mail sent to the rua address; dmarc.ErrNotReport when it has no report
+rep, err = dmarc.Parse(file, nil)        // or the XML, gzip or zip bytes
+
+rep.OrgName, rep.ReportID, rep.Begin, rep.End // who reports, and the period in UTC
+rep.Policy                                    // Domain, P, SP, NP, Pct, ADKIM, ASPF, Fo, Testing
+for _, r := range rep.Records {
+	_ = r.SourceIP // canonical form
+	_ = r.Count
+	pass := r.DKIM == "pass" || r.SPF == "pass" // the aligned results; r.DKIMResults and r.SPFResults are the raw checks
+	_ = pass
+}
+```
+
+It reads the schema of RFC 7489 and the later one with `np` and `testing`, in
+any namespace, with the white space, upper case and missing fields that real
+reporters send. A record whose `source_ip` is not an address is skipped and
+listed in `rep.Errors`.
+
+Anyone can send a report, so the reader is bounded. `Options.MaxXMLBytes` (20
+MiB) is counted while the content is decompressed, `Options.MaxRecords` is
+100,000, a zip holds exactly one file, an archive inside an archive is
+`ErrArchive`, and a document type declaration is `ErrDTD`, so no entity is
+expanded. Nothing is written to disk. The domain in a report is a claim of its
+sender: check it against the domain the report was addressed to.
+
 ## Bounce addresses
 
 ```go
@@ -261,7 +292,8 @@ GOWORK=off go run ./disposable/internal/update -ref <sha> # a pinned commit
 ## Performance
 
 Measured with `go test -bench . -benchmem` on an Apple M4 Max (14 cores),
-Go 1.26.6, a 50 KB message of HTML and text with accents.
+Go 1.26.6 (`dmarc` with Go 1.27.4), a 50 KB message of HTML and text with
+accents.
 
 | benchmark | time | throughput | allocations |
 | --- | --- | --- | --- |
@@ -279,6 +311,8 @@ Go 1.26.6, a 50 KB message of HTML and text with accents.
 | `dsn` parse a free-text bounce | 7.1 µs | 110 MB/s | 50 |
 | `dsn.Classify` | 0.64 µs | | 2 |
 | `arf` parse a report | 5.9 µs | 257 MB/s | 151 |
+| `dmarc` parse a report of 1,000 records | 3.8 ms | 64 MB/s | 80,099 |
+| `dmarc` parse a gzip report of 2 records | 45 µs | 44 MB/s | 577 |
 | `verp` encode / decode | 0.41 µs / 0.40 µs | | 13 / 12 |
 | `dnsauth` check SPF with one include (fake resolver) | 1.0 µs | | 29 |
 | `disposable.Domain`, a subdomain of a listed domain | 0.11 µs | | 0 |
@@ -292,7 +326,7 @@ times faster.
 
 Every parser has a fuzz test: `mime` (message, addresses, encoded words, media
 types, the builder), `dkim` (verifier, key records, sign then verify), `dsn`,
-`arf`, `verp`, `dnsauth` (SPF parse and evaluation, DMARC, MTA-STS, TLS-RPT) and `disposable` (the domain lookup).
+`arf`, `dmarc` (document and message), `verp`, `dnsauth` (SPF parse and evaluation, DMARC, MTA-STS, TLS-RPT) and `disposable` (the domain lookup).
 The inputs that found a defect are kept in `testdata/fuzz` and run on every
 `go test`. The builder is checked against the standard library (`net/mail`,
 `mime/multipart`, `mime/quotedprintable`) as an oracle.

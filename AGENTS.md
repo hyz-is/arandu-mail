@@ -2,8 +2,8 @@
 
 This is an Arandu package made of pure Go libraries for the protocols a mail
 platform speaks: building and reading messages (`mime`), DKIM (`dkim`), bounces
-(`dsn`), feedback reports (`arf`), bounce addresses (`verp`) and the DNS side of
-authentication (`dnsauth`). It is a Go module somebody `go get`s and imports.
+(`dsn`), feedback reports (`arf`), DMARC aggregate reports (`dmarc`), bounce
+addresses (`verp`) and the DNS side of authentication (`dnsauth`). It is a Go module somebody `go get`s and imports.
 
 It began as the package skeleton, configured as `hyz-is/mail`, and the HTTP
 module the template ships was removed on purpose: there is no entity, no table,
@@ -46,6 +46,8 @@ go test ./dkim -run='^$' -fuzz='^FuzzVerify$' -fuzztime=60s
 go test ./dkim -run='^$' -fuzz='^FuzzSignThenVerify$' -fuzztime=60s
 go test ./dsn -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
 go test ./arf -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
+go test ./dmarc -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s
+go test ./dmarc -run='^$' -fuzz='^FuzzParseMessage$' -fuzztime=60s
 go test ./verp -run='^$' -fuzz='^FuzzDecode$' -fuzztime=60s
 go test ./dnsauth -run='^$' -fuzz='^FuzzParseSPF$' -fuzztime=60s
 go test ./dnsauth -run='^$' -fuzz='^FuzzCheckSPF$' -fuzztime=60s
@@ -62,7 +64,7 @@ It does not read this package after it is installed either, which is why
 
 | | measured with |
 | --- | --- |
-| 7 packages, `mime`, `dkim`, `dsn`, `arf`, `verp`, `dnsauth` and `disposable`, and `internal/puny` | `ls -d */` |
+| 8 packages, `mime`, `dkim`, `dsn`, `arf`, `dmarc`, `verp`, `dnsauth` and `disposable`, and `internal/puny` | `ls -d */` |
 | 0 routes, 0 tables, 1 capability (`network`, for `dnsauth`) | `arandu.mod.toml`, `TestThePackageIsALibrary` |
 | 1 direct dependency, `golang.org/x/net`, for the public suffix list | `go list -m -f '{{if and (not .Indirect) (not .Main)}}{{.Path}} {{.Version}}{{end}}' all` |
 | a fuzz test for every parser, a benchmark for every package | `tests/Unit/structure_test.go` |
@@ -72,6 +74,7 @@ mime/      builder.go fold.go encoding.go charset.go params.go address.go header
 dkim/      key.go canon.go signer.go verifier.go tags.go
 dsn/       dsn.go classify.go
 arf/       arf.go
+dmarc/     dmarc.go (messages, archives, limits) xml.go (the document)
 verp/      verp.go
 dnsauth/   resolver.go records.go spf.go dmarc.go mtasts.go
 disposable/ disposable.go domains.txt (embedded list), internal/update (refreshes it)
@@ -127,6 +130,7 @@ a fact about the code. A date, an issue number, a version in progress or the
 name of another repository does not.
 
 A new standard goes where it belongs: DNS-published policy in `dnsauth`,
+the reports about that policy in `dmarc`,
 anything in a message in `mime`, anything about a signature in `dkim`. A
 capability that none of them covers is a new package here only if it is a
 protocol; a delivery engine or a server belongs to its own module.
